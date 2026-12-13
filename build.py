@@ -39,6 +39,7 @@ body.pub-hide-scen .matrix-bar,body.pub-hide-scen .matrix-wrap,body.pub-hide-sce
 .pub-menu-list{position:absolute;top:38px;left:0;min-width:170px;background:#fff;border:1px solid #b9a77c;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:4px;}
 .pub-menu-list button,.pub-menu-list a{display:block;width:100%;text-align:right;background:none;border:0;border-radius:6px;padding:9px 12px;font-family:inherit;font-size:0.92rem;color:#3a2f1a;cursor:pointer;text-decoration:none;box-sizing:border-box;}
 .pub-menu-list button:hover,.pub-menu-list a:hover{background:#f3ecdc;}
+.pub-menu-list a[hidden]{display:none;}
 .pub-call[hidden]{display:none;}
 .pub-call{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#eef1f4;}
 .pub-call-bar{flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px;background:#15232e;color:#fff;font-weight:700;}
@@ -56,6 +57,7 @@ top = """<body>
     <button type="button" id="pubWarnItem"></button>
     <button type="button" id="pubScenItem"></button>
     <button type="button" id="pubCallItem">תסריט שיחה</button>
+    <a id="pubDlItem" href="index.html" download="מחשבון שברים לירושה.html">הורדת הקובץ</a>
   </div>
 </div>
 <div class="public-notice" role="note">""" + NOTICE + """</div>
@@ -106,6 +108,11 @@ top = """<body>
     }
     layer.hidden = false;
   };
+  // Download this very page (it carries the call script too). Only where the page has a web
+  // address: a copy opened from disk is already the file.
+  var dl = document.getElementById('pubDlItem');
+  if(/^https?:$/.test(location.protocol)){ dl.href = location.href.split('#')[0].split('?')[0]; dl.onclick = function(){ open(false); }; }
+  else dl.hidden = true;
   document.addEventListener('click', function(e){ if(!list.hidden && !document.getElementById('pubMenu').contains(e.target)) open(false); });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') open(false); });
   paint();
@@ -120,7 +127,7 @@ CALL_OUT = os.path.join(os.path.dirname(OUT), 'call-script.html')
 c = open(CALL_SRC, encoding='utf-8').read()
 assert 'const FLOWS' in c and c.count('</title>') == 1 and c.count('<span class="spacer"></span>') == 1
 c = c.replace('</title>', '</title>\n<meta name="robots" content="noindex">')
-c = c.replace('<span class="spacer"></span>', '<span class="spacer"></span>\n    <a class="btn small" href="./" style="text-decoration:none">מחשבון ירושה</a>')
+c = c.replace('<span class="spacer"></span>', '<span class="spacer"></span>\n    <a class="btn small" href="call-script.html" download="תרחיש שיחה מקדימה.html" style="text-decoration:none">הורדה</a>\n    <a class="btn small" href="./" style="text-decoration:none">מחשבון ירושה</a>')
 open(CALL_OUT, 'w', encoding='utf-8').write(c)
 print('wrote', CALL_OUT, len(c), 'chars')
 import base64
