@@ -902,16 +902,20 @@ body.pub-hide-scen .matrix-bar,body.pub-hide-scen .matrix-wrap,body.pub-hide-sce
   <div class="claims-card" id="claimsCard" hidden></div>
 
   <div class="renounce-card" id="renounceCard" style="display:none;">
-    <h2>הסתלקות מהעיזבון</h2>
+    <h2>הסתלקות מהעיזבון
+      <button type="button" id="renBtn" class="foot-toggle" aria-expanded="false" onclick="toggleRenounce()">הצג</button>
+    </h2>
+    <div id="renBody" hidden>
     <div class="renounce-note">
       <p>יורש יכול להסתלק מחלקו באחת משתי דרכים:</p>
-      <p><b>לטובת אדם מסוים</b> — רק בן/בת זוג, ילד או אח/ות של המנוח/ה כשירים לכך (סעיף 6(ב)).</p>
+      <p><b>לטובת אדם מסוים</b> — רק בן/בת זוג, ילד או אח/ות של המנוח/ה כשירים לכך.</p>
       <p><b>הסתלקות כללית</b> — חלקו מתווסף לשאר היורשים על פי דין.</p>
-      <p>החלוקה נעשית <b>על פי חלקיהם</b> (סעיף 15) — ביחס שבו הם עומדים ממילא, ולא בחלקים שווים.</p>
+      <p>החלוקה נעשית <b>על פי חלקיהם</b> — ביחס שבו הם עומדים ממילא, ולא בחלקים שווים.</p>
       <p>בקשה להסתלק לטובת מי שאינו בן/בת זוג, ילד או אח/ות נרשמת <b>כהסתלקות כללית</b> — והמסתלק מוזהר על כך מראש.</p>
-      <p>מי שיורש <b>במקום קרוב שנפטר לפני המנוח/ה</b> (סעיף 14) נמנה עם שאר היורשים, ומקבל גם הוא את חלקו היחסי.</p>
+      <p>מי שיורש <b>במקום קרוב שנפטר לפני המנוח/ה</b> נמנה עם שאר היורשים, ומקבל גם הוא את חלקו היחסי.</p>
     </div>
     <div id="renounceTableWrap"></div>
+    </div>
   </div>
 
   <div class="restart-bar"><button onclick="restart()">🔄 התחל מחדש</button></div>
@@ -3058,6 +3062,7 @@ function rowOrderKey(path){
 function renderRenunciationPanel(baseFr, displayFr, idx){
   const card = document.getElementById('renounceCard');
   const wrap = document.getElementById('renounceTableWrap');
+  if(!renounceTouched && (state.renunciations||[]).length) setRenounceOpen(true);
   // Take the heirs from BOTH computations. baseFr is the pre-renunciation picture, so on
   // its own it misses anyone who only inherits BECAUSE of a renunciation — the next
   // parentela pulled in by a general renunciation, or an off-tree target. Those people
@@ -4245,6 +4250,22 @@ function sectionToggle(bodyId, btnId){
   if(!b || !t) return;
   b.hidden = !b.hidden;
   t.textContent = b.hidden ? 'הצג' : 'הסתר';
+}
+// The renunciation card opens folded: most cases have no renunciation, and the table is long.
+// It opens by itself once when the tree already carries a renunciation (a loaded scenario),
+// so one is never hidden; after the user has folded or opened it by hand, it is left alone.
+let renounceTouched = false;
+function setRenounceOpen(open){
+  const b = document.getElementById('renBody'), t = document.getElementById('renBtn');
+  if(!b || !t) return;
+  b.hidden = !open;
+  t.textContent = open ? 'הסתר' : 'הצג';
+  t.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function toggleRenounce(){
+  renounceTouched = true;
+  const b = document.getElementById('renBody');
+  if(b) setRenounceOpen(b.hidden);
 }
 function docFootToggle(){ sectionToggle('docFootBody','docFootBtn'); }
 
