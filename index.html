@@ -3351,7 +3351,11 @@ function applyTreeScale(){
     const b = el.getBoundingClientRect().bottom;
     if(b > maxBottom) maxBottom = b;
   });
-  vp.style.height = Math.ceil(maxBottom - vpTop) + 'px';
+  // Room below the lowest node: its drop shadow and the glow around the person being asked
+  // about are painted outside its box, and at a browser zoom that is not a whole number the
+  // rounding can shave the border itself. Without this the bottom row looked sliced off.
+  const ROOM_BELOW = 20;
+  vp.style.height = (Math.ceil(maxBottom - vpTop) + ROOM_BELOW) + 'px';
   const lbl = document.getElementById('zoomLabel');
   if(lbl) lbl.textContent = Math.round(s * 100) + '%';
 }
