@@ -760,11 +760,59 @@
     .node .frac{font-size:1rem;}
   }
 </style>
-<style>.public-notice{background:#7a1f1f;color:#fff;text-align:center;font-weight:700;font-size:0.95rem;line-height:1.4;padding:9px 14px;margin-bottom:14px;}</style>
+<style>
+.public-notice{background:#7a1f1f;color:#fff;text-align:center;font-weight:700;font-size:0.95rem;line-height:1.4;padding:9px 52px;margin-bottom:14px;}
+body.pub-hide-warn .public-notice{display:none;}
+body.pub-hide-scen .matrix-bar,body.pub-hide-scen .matrix-wrap,body.pub-hide-scen .gp-lib{display:none !important;}
+.pub-menu{position:absolute;top:6px;left:8px;z-index:50;font-family:inherit;}
+.pub-menu > button{width:36px;height:32px;border-radius:8px;border:1px solid #b9a77c;background:#fff;color:#3a2f1a;font-size:1.1rem;line-height:1;cursor:pointer;}
+.pub-menu > button:focus-visible,.pub-menu-list button:focus-visible{outline:2px solid #a87f2c;outline-offset:2px;}
+.pub-menu-list{position:absolute;top:38px;left:0;min-width:170px;background:#fff;border:1px solid #b9a77c;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:4px;}
+.pub-menu-list button{display:block;width:100%;text-align:right;background:none;border:0;border-radius:6px;padding:9px 12px;font-family:inherit;font-size:0.92rem;color:#3a2f1a;cursor:pointer;}
+.pub-menu-list button:hover{background:#f3ecdc;}
+@media print{.pub-menu{display:none;}}
+</style>
 <meta name="robots" content="noindex">
 </head>
 <body>
+<div class="pub-menu" id="pubMenu">
+  <button type="button" id="pubMenuBtn" aria-label="תפריט" aria-haspopup="true" aria-expanded="false">☰</button>
+  <div class="pub-menu-list" id="pubMenuList" hidden>
+    <button type="button" id="pubWarnItem"></button>
+    <button type="button" id="pubScenItem"></button>
+  </div>
+</div>
 <div class="public-notice" role="note">נעשה לשימוש אישי בלבד, יש להתייעץ עם מומחה לפני הגשה</div>
+<script>
+(function(){
+  var KEY = 'yerusha.public.hideWarning';
+  var body = document.body, btn = document.getElementById('pubMenuBtn'), list = document.getElementById('pubMenuList');
+  var warnItem = document.getElementById('pubWarnItem'), scenItem = document.getElementById('pubScenItem');
+  var hideWarn = false;
+  try{ hideWarn = localStorage.getItem(KEY) === '1'; }catch(e){}
+  var showScen = false;
+  function paint(){
+    body.classList.toggle('pub-hide-warn', hideWarn);
+    body.classList.toggle('pub-hide-scen', !showScen);
+    warnItem.textContent = hideWarn ? 'הצג אזהרה' : 'הסתר אזהרה';
+    scenItem.textContent = showScen ? 'הסתר תרחישים' : 'הצג תרחישים';
+  }
+  function open(on){ list.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  btn.onclick = function(e){ e.stopPropagation(); open(list.hidden); };
+  warnItem.onclick = function(){
+    hideWarn = !hideWarn;
+    try{ if(hideWarn) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); }catch(e){}
+    paint(); open(false);
+  };
+  scenItem.onclick = function(){
+    showScen = !showScen; paint(); open(false);
+    if(showScen){ var el = document.querySelector('.matrix-bar'); if(el && el.scrollIntoView) el.scrollIntoView({behavior:'smooth', block:'start'}); }
+  };
+  document.addEventListener('click', function(e){ if(!list.hidden && !document.getElementById('pubMenu').contains(e.target)) open(false); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') open(false); });
+  paint();
+})();
+</script>
 <div class="wrap">
   <div class="load-notice" id="loadNotice" hidden></div>
   <div class="wizard" id="wizard"></div>
