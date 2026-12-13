@@ -1907,7 +1907,14 @@ function renderBranchPanel(n){
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'opt toggle-btn' + (chosenStatus===val?' active':'');
     b.textContent = label;
-    b.onclick = ()=>{ chosenStatus=val; redraw(); };
+    b.onclick = e=>{
+      chosenStatus=val; redraw();
+      // A mouse click on "בחיים" or "נפטר/ה אחרי" is the whole answer, so move straight on,
+      // as Enter already does from the keyboard (which calls click() itself: detail 0).
+      // "נפטר/ה לפני" stays, because the number of children still has to be filled in,
+      // and so does a sibling whose side has not been picked yet.
+      if(e && e.detail > 0 && val !== 'deceasedBefore' && !(needsSide && !chosenSide)) goBtn.click();
+    };
     statusGroup.appendChild(b);
   });
   box.appendChild(statusGroup);
