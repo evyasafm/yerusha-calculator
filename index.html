@@ -766,10 +766,10 @@ body.pub-hide-warn .public-notice{display:none;}
 body.pub-hide-scen .matrix-bar,body.pub-hide-scen .matrix-wrap,body.pub-hide-scen .gp-lib{display:none !important;}
 .pub-menu{position:absolute;top:6px;left:8px;z-index:50;font-family:inherit;}
 .pub-menu > button{width:36px;height:32px;border-radius:8px;border:1px solid #b9a77c;background:#fff;color:#3a2f1a;font-size:1.1rem;line-height:1;cursor:pointer;}
-.pub-menu > button:focus-visible,.pub-menu-list button:focus-visible{outline:2px solid #a87f2c;outline-offset:2px;}
+.pub-menu > button:focus-visible,.pub-menu-list button:focus-visible,.pub-menu-list a:focus-visible{outline:2px solid #a87f2c;outline-offset:2px;}
 .pub-menu-list{position:absolute;top:38px;left:0;min-width:170px;background:#fff;border:1px solid #b9a77c;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:4px;}
-.pub-menu-list button{display:block;width:100%;text-align:right;background:none;border:0;border-radius:6px;padding:9px 12px;font-family:inherit;font-size:0.92rem;color:#3a2f1a;cursor:pointer;}
-.pub-menu-list button:hover{background:#f3ecdc;}
+.pub-menu-list button,.pub-menu-list a{display:block;width:100%;text-align:right;background:none;border:0;border-radius:6px;padding:9px 12px;font-family:inherit;font-size:0.92rem;color:#3a2f1a;cursor:pointer;text-decoration:none;box-sizing:border-box;}
+.pub-menu-list button:hover,.pub-menu-list a:hover{background:#f3ecdc;}
 @media print{.pub-menu{display:none;}}
 </style>
 <meta name="robots" content="noindex">
@@ -780,6 +780,7 @@ body.pub-hide-scen .matrix-bar,body.pub-hide-scen .matrix-wrap,body.pub-hide-sce
   <div class="pub-menu-list" id="pubMenuList" hidden>
     <button type="button" id="pubWarnItem"></button>
     <button type="button" id="pubScenItem"></button>
+    <a href="call-script.html">תסריט שיחה</a>
   </div>
 </div>
 <div class="public-notice" role="note">נעשה לשימוש אישי בלבד, יש להתייעץ עם מומחה לפני הגשה</div>

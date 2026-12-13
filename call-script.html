@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תרחיש שיחה מקדימה</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="תרחיש שיחה טלפונית מקדימה עם לקוח לפני פגישה, בשני מסלולים: ירושה ותעבורה. עוברים שאלה אחר שאלה, עונים בלחיצה, ושאלות שאינן רלוונטיות מדולגות. בסוף מתקבלות שתי רשימות: מסמכים נדרשים ופעולות נדרשות, עם כפתור העתקה. שאלון מסתעף, עץ החלטות, צ'ק ליסט לשיחת טלפון.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one question card at a time beside a running tally of the two outputs (documents / actions). */
+:root{
+  --bg:#eef1f4;
+  --surface:#ffffff;
+  --sunk:#e4e9ee;
+  --ink:#15232e;
+  --muted:#566673;
+  --line:#cbd4dc;
+  --accent:#0d5c63;
+  --accent-ink:#ffffff;
+  --accent-soft:#d9ecec;
+  --doc:#274c8f;
+  --doc-soft:#e1e9f7;
+  --act:#8a4b06;
+  --act-soft:#f8ead3;
+  --stop:#9b2424;
+  --stop-soft:#f9e1e1;
+  --font-display:'Rubik','Assistant','Arial Hebrew',Arial,sans-serif;
+  --font-body:'Assistant','Arial Hebrew',Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10181e; --surface:#1a252d; --sunk:#141d24; --ink:#e7eef3; --muted:#9db0bd; --line:#31414d;
+    --accent:#58c2c6; --accent-ink:#06282b; --accent-soft:#17383b;
+    --doc:#9dbcf5; --doc-soft:#1c2c48; --act:#f0b566; --act-soft:#3a2a12; --stop:#f29a9a; --stop-soft:#3d1c1c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10181e; --surface:#1a252d; --sunk:#141d24; --ink:#e7eef3; --muted:#9db0bd; --line:#31414d;
+  --accent:#58c2c6; --accent-ink:#06282b; --accent-soft:#17383b;
+  --doc:#9dbcf5; --doc-soft:#1c2c48; --act:#f0b566; --act-soft:#3a2a12; --stop:#f29a9a; --stop-soft:#3d1c1c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.5;}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;}
+.page{max-width:1120px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px;}
+
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.top h1{font-size:1.35rem;font-weight:700;}
+.top .mode{font-family:var(--font-display);font-weight:600;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 12px;font-size:.95rem;}
+.top .spacer{flex:1;}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:600;}
+.btn:hover{border-color:var(--accent);}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);}
+.btn.small{padding:5px 11px;font-size:.92rem;}
+
+/* start screen */
+.start{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 22px;display:flex;flex-direction:column;gap:20px;}
+.start p{margin:0;color:var(--muted);max-width:60ch;}
+.start .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;}
+.pick button{border:2px solid var(--line);background:var(--surface);border-radius:14px;padding:24px 18px;text-align:right;display:flex;flex-direction:column;gap:6px;}
+.pick button:hover{border-color:var(--accent);background:var(--accent-soft);}
+.pick b{font-family:var(--font-display);font-size:1.5rem;font-weight:700;}
+.pick span{color:var(--muted);font-size:.95rem;}
+.outs{display:flex;gap:10px;flex-wrap:wrap;}
+.tag{border-radius:8px;padding:3px 10px;font-weight:700;font-size:.92rem;}
+.tag.doc{background:var(--doc-soft);color:var(--doc);}
+.tag.act{background:var(--act-soft);color:var(--act);}
+
+/* topic stepper */
+.topics{display:flex;gap:6px;flex-wrap:wrap;list-style:none;margin:0;padding:0;}
+.topics li button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:.92rem;font-weight:600;color:var(--muted);display:flex;gap:6px;align-items:center;}
+.topics li button[disabled]{cursor:default;opacity:.5;}
+.topics li button:not([disabled]):hover{border-color:var(--accent);}
+.topics li .n{font-variant-numeric:tabular-nums;font-family:var(--font-display);}
+.topics li.done button{color:var(--accent);border-color:var(--accent);}
+.topics li.cur button{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);opacity:1;}
+
+.work{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start;}
+@media (max-width:820px){.work{grid-template-columns:minmax(0,1fr);}}
+
+/* question card */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:16px;}
+.eyebrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.9rem;font-weight:700;color:var(--muted);}
+.eyebrow .who{border-radius:6px;padding:1px 8px;background:var(--accent-soft);color:var(--accent);}
+.eyebrow .who.self{background:var(--act-soft);color:var(--act);}
+.card h2{font-size:1.55rem;line-height:1.3;font-weight:600;}
+.help{background:var(--sunk);border-radius:10px;padding:10px 14px;color:var(--ink);font-size:.98rem;display:flex;flex-direction:column;gap:6px;}
+.help p{margin:0;}
+.help ul{margin:0;padding-inline-start:20px;}
+.help .lbl{font-weight:700;color:var(--muted);font-size:.85rem;}
+.opts{display:flex;flex-direction:column;gap:9px;}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:right;width:100%;border:2px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;font-weight:600;font-size:1.05rem;}
+.opt:hover{border-color:var(--accent);}
+.opt .k{flex:none;min-width:26px;height:26px;border-radius:7px;background:var(--sunk);color:var(--muted);font-family:var(--font-display);font-size:.9rem;display:grid;place-items:center;font-variant-numeric:tabular-nums;}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft);}
+.opt.sel .k{background:var(--accent);color:var(--accent-ink);}
+.opt small{display:block;font-weight:400;color:var(--muted);font-size:.9rem;}
+.nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.nav .hint{color:var(--muted);font-size:.85rem;margin-inline-start:auto;}
+details.ref{border:1px dashed var(--line);border-radius:10px;padding:8px 12px;font-size:.95rem;}
+details.ref summary{cursor:pointer;font-weight:700;color:var(--accent);}
+details.ref .body{margin-top:8px;display:flex;flex-direction:column;gap:8px;}
+details.ref dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;}
+details.ref dt{font-weight:700;color:var(--muted);}
+details.ref dd{margin:0;}
+details.ref h4{margin:6px 0 0;font-family:var(--font-display);font-size:1rem;}
+details.ref ul{margin:0;padding-inline-start:20px;}
+
+/* tally */
+.tally{display:flex;flex-direction:column;gap:12px;}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;border-inline-start:6px solid var(--line);}
+.box.doc{border-inline-start-color:var(--doc);}
+.box.act{border-inline-start-color:var(--act);}
+.box.stop{border-inline-start-color:var(--stop);background:var(--stop-soft);}
+.box h3{font-size:1.05rem;font-weight:600;display:flex;align-items:center;gap:8px;}
+.box.doc h3{color:var(--doc);} .box.act h3{color:var(--act);} .box.stop h3{color:var(--stop);}
+.box.answer{border-inline-start-color:var(--accent);background:var(--accent-soft);} .box.answer h3{color:var(--accent);}
+.box h3 .c{font-variant-numeric:tabular-nums;background:var(--sunk);color:var(--ink);border-radius:999px;padding:0 9px;font-size:.85rem;}
+.box ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;}
+.box li{padding-inline-start:16px;position:relative;font-size:.98rem;overflow-wrap:anywhere;}
+.box li::before{content:"";position:absolute;inset-inline-start:0;top:.62em;width:7px;height:7px;border-radius:2px;background:currentColor;opacity:.45;}
+.box li .own{font-size:.78rem;font-weight:700;border-radius:5px;padding:0 6px;margin-inline-end:6px;background:var(--sunk);color:var(--muted);white-space:nowrap;}
+.box li .own.optional{background:transparent;border:1px dashed var(--muted);}
+.box li.new{background:var(--accent-soft);border-radius:6px;box-shadow:0 0 0 4px var(--accent-soft);}
+.box .empty{color:var(--muted);font-size:.93rem;}
+.box a{color:var(--accent);}
+
+.final{display:flex;flex-direction:column;gap:14px;}
+.final .head{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;}
+.final .head h2{font-size:1.5rem;}
+.final .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;align-items:start;}
+.final .box li{font-size:1.05rem;}
+.copied{color:var(--accent);font-weight:700;}
+footer{color:var(--muted);font-size:.85rem;}
+[hidden]{display:none !important;}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1>תרחיש שיחה מקדימה</h1>
+    <span class="mode" id="modeTag" hidden></span>
+    <span class="spacer"></span>
+    <a class="btn small" href="./" style="text-decoration:none">מחשבון ירושה</a>
+    <button type="button" class="btn small" id="restartBtn" hidden>שיחה חדשה</button>
+  </header>
+
+  <section class="start" id="startView">
+    <p>שיחת טלפון עם הלקוח לפני שהוא מגיע, כדי שיביא איתו את כל מה שצריך. עוברים על השאלות לפי הסדר; שאלה שאינה רלוונטית מדולגת, ואפשר לקפוץ ישר לכל נושא. בסוף מתקבלות שתי רשימות:</p>
+    <div class="outs"><span class="tag doc">מסמכים נדרשים</span><span class="tag act">פעולות נדרשות</span></div>
+    <div class="pick">
+      <button type="button" data-flow="inh"><b>ירושה</b><span>צו ירושה, צו קיום צוואה, הגשות קודמות</span></button>
+      <button type="button" data-flow="traffic"><b>תעבורה</b><span>ערר לבית הדין לתעבורה</span></button>
+    </div>
+  </section>
+
+  <ol class="topics" id="topics" hidden></ol>
+
+  <div class="work" id="workView" hidden>
+    <section class="card" id="card" aria-live="polite"></section>
+    <aside class="tally" id="tally"></aside>
+  </div>
+
+  <section class="final" id="finalView" hidden></section>
+
+  <footer>מבוסס על המסמך "שיחה מקדימה" (Google Docs), כפי שהיה ב־13.12.2026. הדף אינו שומר דבר: רענון מוחק את השיחה.</footer>
+</div>
+
+<script>
+/* =====================================================================
+   Content. Each step is one question. Fields:
+     id, topic, q (the question), who: 'self' = something we check ourselves (default: asked to the client),
+     help (array of lines for the employee), list (bullets under help), ref ('centers' | 'area'),
+     multi: true for "tick all that apply", when(a) = is the step relevant given the answers so far,
+     opts: [{v, l, s (small text), d: documents, a: client actions, o: our actions, n: points to remember, end: true}]
+     An item is a string, or {t, opt: true} for something optional (shown with a tag, listed last), or {t, href}.
+   Source: Google Doc "שיחה מקדימה", snapshot 2026-12-13 (kept beside this file for later comparison).
+   ===================================================================== */
+const SOURCE_DATE = '13.12.2026';
+
+const CENTERS = [
+  ['באר שבע', 'קריית הממשלה, רח׳ התקווה, קומה 4 (לא להתבלבל עם בית המשפט)', 'נדיר למצוא קרוב. כחול־לבן בתחנה המרכזית, בקרן היסוד או בהנרייטה סולד (שם גם חניון)', 'ביציאה מהמעלית לפנות ימינה. במסדרון מצד ימין, מתחם שמאי, מול מח״ש'],
+  ['ירושלים', 'יפו 216, בניין שערי העיר, קומה 4', 'חניון תת־קרקעי בבניין', 'מי שרק רוצה להפקיד צוואה: לא כאן, אלא ברשם הירושה בכנפי נשרים'],
+  ['תל אביב', 'השלושה 2, קומה 1', 'חניון צמוד של היכל יד אליהו. יש כחול־לבן אבל צריך לחפש', 'בניין משרד המשפטים, האמצעי בשרשרת הבניינים, ליד שגרירות גרמניה. כניסה ב־2, מול מכון הטסטים'],
+  ['ראשון לציון', 'זלמן שניאור 23, קומת כניסה', '', 'בתוך מתחם מנהלת פינוי־בינוי'],
+  ['נתניה', 'שד׳ בן צבי 18, קומה 4', 'חניון עפר ליד; מדרכה אפורה ברחובות סמוכים', 'מי שרק רוצה להפקיד צוואה: לא כאן, אלא ברשם הירושה בתל אביב (השלושה 2)'],
+  ['נוף הגליל', 'דרך קריית הממשלה 2, קומה 6', 'אין חניה קרובה', 'בסמוך למשרד החינוך. שלט קטן שחור מימין לדלת: "הסיוע המשפטי". לא להתבלבל עם אזור הכספת להפקדת צוואה. יש גם שירות מקוון, בלי להגיע למתחם'],
+  ['חיפה', 'פל״ים 16 (בניין בית שערי משפט), קומה 4', 'חניון צמוד. כחול־לבן קשה למצוא', 'לא להתבלבל עם בניין הטיל בפל״ים 15 (שם הרשם לענייני ירושה)']
+];
+
+const AREA_IDS = [
+  ['card', 'כרטיס אשראי', 'מספר, תוקף ו־3 הספרות בגב הכרטיס'],
+  ['passport', 'דרכון', 'מספר הדרכון ותאריך ההוצאה'],
+  ['oleh', 'פרטי עולה חדש', 'מספר תעודת עולה (בעמוד התמונה, למעלה משמאל) ומספר הפנקס (מחורר בחלק העליון, וגם בעמוד האחרון)'],
+  ['questions', 'שתי שאלות אישיות', 'טלפון הרשום בקופת החולים; התאריך האחרון שבו יצא מהארץ; התאריך הלועזי של שינוי במצב האישי (הוצאת תעודה, חופה, אלמנות או גט); פרטי קצבת ביטוח לאומי; מספר תעודת אזרח ותיק (רק תעודות מהשנים האחרונות); מספר רישיון נשק']
+];
+const AREA_FALLBACK = [
+  'לגשת למשרד הפנים עם ת.ז. ביומטרית, לעמדת מחשב (ללא תור), ולהוציא קוד לתעודת הזהות.',
+  'ליצור סיסמה לאזור האישי עם הקוד והת.ז.: במחשב עם קורא כרטיסים, או בעמדת שירות (כמו בסופר־פארם).'
+];
+
+const W = a => a.willGeo || a.will;                    // none | has | dep | unk
+const hasWill = a => W(a) === 'has' || W(a) === 'dep';
+const has = (a, id, v) => Array.isArray(a[id]) && a[id].includes(v);
+const deadHeir = a => a.dead === 'yes' || has(a, 'find', 'long');
+
+function willOpts(geo){
+  const near = 'להגיע למתחם השירות הקרוב לביתו, מטעמי נוחות.';
+  return [
+    {v:'none', l:'אין צוואה', a: geo ? [near] : []},
+    {v:'has',  l:'יש צוואה (לא הופקדה אצל הרשם)'},
+    {v:'dep',  l:'יש צוואה שהופקדה אצל הרשם', a: geo ? [near] : [], d:['מספר אישור הפקדת הצוואה, אם יש']},
+    {v:'unk',  l:'לא יודע אם הופקדה צוואה', a:[{t:'למלא טופס "בירור על צוואה מופקדת לאחר מות המצווה".', opt:true}],
+      n:['אם יתברר שיש צוואה: לעבור גם על שאלות הצוואה.']}
+  ];
+}
+
+const FLOWS = {
+  inh: {
+    name: 'ירושה',
+    topics: [['saf','תנאי סף'],['geo','גיאוגרפיה'],['will','צוואה'],['prev','הגשה קודמת'],['heirs','היורשים ומסמכים'],['assets','חפצים'],['misc','שונות']],
+    steps: [
+      /* ---------- תנאי סף (1–3) ---------- */
+      {id:'heir', topic:'saf', q:'האם מי שיגיע לפגישה הוא יורש?',
+        help:['מסתלק הוא גם יורש.','אפוטרופוס של יורש יכול להגיש בשמו. הורה של קטין הוא אפוטרופוס טבעי.','לקוח שיש לו אפוטרופוס לא יכול להגיש בעצמו: האפוטרופוס יגיש בשמו.'],
+        opts:[
+          {v:'yes', l:'כן, יורש', s:'כולל יורש שמסתלק'},
+          {v:'guard', l:'אפוטרופוס של יורש, או הורה של קטין', n:['מגיש אפוטרופוס בשם היורש. בטופס, "עניין במתן הצו": אחר.']},
+          {v:'no', l:'לא', end:true, n:['מי שמגיע אינו יורש: לא יינתן שירות. נותנים שירות רק למי שיורש.']}
+        ]},
+      {id:'card', topic:'saf', q:'האם יש ללקוח כרטיס אשראי?', help:['חייב כרטיס אשראי לתשלום האגרות.'],
+        opts:[{v:'yes', l:'כן'},{v:'no', l:'לא'}]},
+      {id:'cardHelp', topic:'saf', when:a=>a.card==='no', q:'יש מישהו טכנולוגי שיכול לרכוש עבורו את האגרות אונליין?',
+        help:['הוא ירכוש את האגרות מראש, והלקוח יביא את מספרי האישור לפגישה.','להיזהר עם הפתרון הזה: לוודא שבאמת מבינים מה צריך ומה קונים.'],
+        opts:[
+          {v:'yes', l:'כן', a:['לרכוש את האגרות אונליין לפני הפגישה, בעזרת אדם אחר. לוודא שמבינים בדיוק מה קונים.'], d:['מספרי האישור של תשלום האגרות']},
+          {v:'no', l:'לא', a:['להשיג כרטיס אשראי עד הפגישה. בלי אשראי אי אפשר לשלם את האגרות.']}
+        ]},
+      {id:'email', topic:'saf', q:'האם יש ללקוח אימייל?', help:['לפעמים הלקוח לא יודע שיש לו אימייל: יש לו אחד בסמארטפון.'],
+        opts:[
+          {v:'yes', l:'כן', s:'נוודא שמצליח לקבל הודעות חדשות ושהאימייל לא מלא'},
+          {v:'unsure', l:'לא בטוח', a:['לבדוק בסמארטפון אם יש בו אימייל.']},
+          {v:'no', l:'אין', a:['לפתוח כתובת אימייל לפני הפגישה. אם לא יסתדר, נפתח יחד בפגישה.']}
+        ]},
+
+      /* ---------- גיאוגרפיה (4–5) ---------- */
+      {id:'near', topic:'geo', q:'האם הלקוח גר קרוב למתחם השירות?', ref:'centers',
+        help:['לדוגמה: גר בחיפה אבל מגיע לתל אביב, כי תל אביב היא המחוז המטפל.'],
+        opts:[{v:'yes', l:'כן'},{v:'no', l:'לא, גר רחוק'}]},
+      {id:'willGeo', topic:'geo', when:a=>a.near==='no', q:'האם המנוח השאיר צוואה?',
+        help:['לאן להפנות לקוח שגר רחוק תלוי בצוואה. התשובה תשמש גם בהמשך.'], opts: willOpts(true)},
+      {id:'access', topic:'geo', when:a=>a.willGeo==='has', q:'יש ללקוח קושי להגיע (כיסא גלגלים, גיל מבוגר)?',
+        help:['אולי יגיע למתחם שירות קרוב, ואת הצוואה מישהו אחר יפקיד עבורו.'],
+        opts:[
+          {v:'yes', l:'כן', a:['להגיע למתחם השירות הקרוב לביתו, ולתאם שמישהו אחר יפקיד עבורו את הצוואה.']},
+          {v:'no', l:'לא'}
+        ]},
+      {id:'center', topic:'geo', q:'האם מרכז החיים של המנוח היה בישראל בחצי השנה שלפני הפטירה?',
+        opts:[
+          {v:'yes', l:'כן, בישראל'},
+          {v:'no', l:'לא, בחו״ל', d:['חוות דעת דין זר','הוכחה לנכס בישראל: מסמך מבנק, טאבו, חסכונות, כל מה שאפשר']}
+        ]},
+      {id:'abroad', topic:'geo', q:'האם המנוח נפטר בחו״ל?', opts:[{v:'no', l:'לא'},{v:'yes', l:'כן'}]},
+      {id:'abroadCheck', topic:'geo', who:'self', when:a=>a.abroad==='yes', q:'נכנסים לבקשת ירושה ומזינים את ת.ז. המנוח. אפשר להגיש עבורו בקשה?',
+        opts:[
+          {v:'yes', l:'כן, אפשר להגיש'},
+          {v:'no', l:'לא', a:['לעדכן את פטירת המנוח במשרד הפנים לפני ההגשה.']},
+          {v:'later', l:'נבדוק אחרי השיחה', o:['לבדוק בבקשת ירושה, עם ת.ז. המנוח, אם אפשר להגיש עבורו. אם לא: להודיע ללקוח לעדכן את הפטירה במשרד הפנים.']}
+        ]},
+
+      /* ---------- צוואה (שאלה לפני "הגשה קודמת", ואז נושא הצוואה) ---------- */
+      {id:'will', topic:'will', when:a=>!a.willGeo, q:'האם המנוח השאיר צוואה?', opts: willOpts(false)},
+      {id:'wOrig', topic:'will', when:a=>W(a)==='has', q:'יש בידי הלקוח הצוואה המקורית?', help:['חייבים להביא מקור.'],
+        opts:[
+          {v:'yes', l:'כן, יש מקור', d:['הצוואה המקורית (מקור, לא צילום)']},
+          {v:'copy', l:'המקור אבד, יש העתק', d:['העתק הצוואה'], n:['אין מקור: מגישים בקשה לצוואה בהעתק. להיערך לכך מראש.']},
+          {v:'none', l:'אין מקור ואין העתק', a:['לחפש העתק של הצוואה אצל עורך הדין שערך אותה או אצל בני המשפחה.'], n:['אין מקור: מגישים בקשה לצוואה בהעתק. להיערך לכך מראש.']}
+        ]},
+      {id:'wDepCopy', topic:'will', when:a=>W(a)==='dep', q:'יש בידי הלקוח העתק של הצוואה שהופקדה אצל הרשם?',
+        opts:[
+          {v:'yes', l:'כן, יש העתק', d:['העתק של הצוואה שהופקדה אצל הרשם']},
+          {v:'no', l:'אין העתק', a:['להגיש טופס בקשה להעתק של הצוואה שהופקדה אצל הרשם.']}
+        ]},
+      {id:'wTypo', topic:'will', when:hasWill, q:'האם יש בצוואה טעות סופר (שם או מספר ת.ז. שגוי)?',
+        help:['מבקשים מהלקוח לעבור על הצוואה, בדגש על מספרי תעודות זהות ושמות.'],
+        opts:[
+          {v:'unchecked', l:'עוד לא בדק', a:['לעבור על הצוואה לפני הפגישה, בדגש על שמות ומספרי ת.ז., ולבדוק שאין טעות סופר.']},
+          {v:'ok', l:'בדק, אין טעות'},
+          {v:'typo', l:'יש טעות', o:['בעת הבקשה לסמן שרוצים להגיש בקשה נוספת. יום אחרי ההגשה: להגיש בתיק בקשה לתיקון טעות סופר.']}
+        ]},
+      {id:'wMutual', topic:'will', when:hasWill, q:'האם זו צוואה הדדית?', opts:[{v:'no', l:'לא'},{v:'yes', l:'כן'}]},
+      {id:'wBoth', topic:'will', when:a=>hasWill(a)&&a.wMutual==='yes', q:'האם שני בני הזוג נפטרו?',
+        opts:[
+          {v:'no', l:'לא'},
+          {v:'yes', l:'כן', d:['תעודת פטירה של בן/בת הזוג'], n:['בצוואה הדדית רושמים את בן/בת הזוג כיורש, גם אם כבר נפטר.']}
+        ]},
+      {id:'wAfter', topic:'will', when:a=>hasWill(a)&&a.wMutual==='yes', q:'האם יש בצוואה "יורש אחר יורש"?',
+        help:['לדוגמה: בן הזוג יורש הכול, ואחרי מותו הילדים יורשים. הילדים רשומים כיורשים גם אם כרגע אינם זוכים אפילו בשקל.'],
+        opts:[
+          {v:'no', l:'לא'},
+          {v:'yes', l:'כן', d:['מספר ת.ז. וכתובת של כל "יורש אחר יורש"'], a:['להודיע על הבקשה לכל "יורש אחר יורש".']}
+        ]},
+      {id:'wNatural', topic:'will', when:hasWill, q:'האם בין הזוכים בצוואה יש יורש טבעי?', help:['יורש טבעי: בן/בת זוג, צאצאים, אחים או הורים.'],
+        opts:[
+          {v:'yes', l:'כן'},
+          {v:'no', l:'לא, אין יורש טבעי',
+            d:['תצהיר על יורשיו על פי דין של המנוח, חתום על ידי עורך דין','הוכחה שהמבקש הודיע ליורשים על פי דין (תקנה 14.ב.4.ב לתקנות הירושה, תשנ״ח–1998)'],
+            a:['להודיע ליורשים על פי דין, כאילו לא הייתה צוואה, ולשמור הוכחה. הרשם לא מסתפק כאן בהצהרה עצמית.']}
+        ]},
+      {id:'wPre', topic:'will', when:hasWill, q:'האם יש זוכה בצוואה שנפטר לפני המנוח?',
+        opts:[
+          {v:'no', l:'לא'},
+          {v:'heirless', l:'כן: לא השאיר ילדים, ואין בצוואה הוראה לגביו',
+            n:['תוגש הגשה משולבת לצו קיום צוואה ולצו ירושה. חלקו של הזוכה שנפטר יתחלק על פי דין; גם מי שאינו רשום בצוואה (למשל ילד או אח שהודר) יירשם כיורש מהחלק הזה.']},
+          {v:'covered', l:'כן, אבל השאיר ילדים או שיש בצוואה הוראה לגביו'}
+        ]},
+
+      /* ---------- הגשה קודמת (6) ---------- */
+      {id:'prev', topic:'prev', q:'האם נעשה ניסיון להגיש בקשה בעבר?',
+        opts:[
+          {v:'no', l:'לא', o:['בפגישה: לבדוק בעצמנו אם קיימת הגשה קודמת, גם אם הלקוח אמר שלא.']},
+          {v:'yes', l:'כן'}
+        ]},
+      {id:'prevWhat', topic:'prev', multi:true, when:a=>a.prev==='yes', q:'מה מצב ההגשה הקודמת?', help:['לסמן את כל מה שמתאים.'],
+        opts:[
+          {v:'self', l:'הלקוח טכנולוגי ובקיא, ורוצה להגיש לבד', n:['לקוח טכנולוגי ובקיא: אפשר להשלים לו מידע בטלפון, והוא יגיש לבד.']},
+          {v:'need', l:'התיק בתהליכים ודורש השלמת מסמכים או תשובות', d:['דרישת ההשלמה שהתקבלה, והמסמכים שהתבקשו בה'], n:['תיק שדורש השלמות: אנחנו עוזרים. לפעמים אין אגרה (כשהכפתור בכחול).']},
+          {v:'status', l:'הלקוח כבר השלים מסמכים ורוצה לברר סטטוס'},
+          {v:'closed', l:'הבקשה הוגשה ונסגרה'},
+          {v:'relig', l:'ההליך מול בית דין דתי'}
+        ]},
+      {id:'prevLawyer', topic:'prev', when:a=>has(a,'prevWhat','need'), q:'לבקשה יש ייצוג עורך דין, והלקוח רוצה להתקדם בלי עורך הדין?',
+        opts:[{v:'no', l:'לא'},{v:'yes', l:'כן', a:['להגיש בקשה להסרת ייצוג, במקביל להשלמה.']}]},
+      {id:'prevFee', topic:'prev', when:a=>has(a,'prevWhat','closed'), q:'בעת הסגירה ניתנה הוראה אם אפשר להשתמש שוב באגרה?',
+        opts:[
+          {v:'yes', l:'כן, אפשר להשתמש שוב', n:['לפי הוראת הסגירה אפשר להשתמש שוב באגרה.']},
+          {v:'no', l:'לא ניתן להשתמש שוב'},
+          {v:'unk', l:'לא יודע', a:['לבדוק בהחלטת הסגירה אם אפשר להשתמש שוב באגרה.']}
+        ]},
+      {id:'prevFeeKind', topic:'prev', when:a=>has(a,'prevWhat','closed'), q:'איזו אגרה שולמה בבקשה שנסגרה?',
+        opts:[
+          {v:'cur', l:'אגרה מקוונת מהשנה הנוכחית'},
+          {v:'old', l:'אגרה משנים קודמות', s:'סכומה נמוך מהנוכחי', a:['לבקש החזר על האגרה הישנה ולשלם אגרה חדשה.']},
+          {v:'manual', l:'אגרה ידנית', s:'הגשה בלבד, ללא פרסום; עלותה גבוהה מהנוכחית', a:['לבקש החזר על האגרה הידנית ולשלם אגרה חדשה.']},
+          {v:'unk', l:'לא יודע', o:['בפגישה: לבדוק איזו אגרה שולמה. אגרה ישנה או ידנית: מבקשים החזר ומשלמים אגרה חדשה.']}
+        ]},
+      {id:'prevWait', topic:'prev', when:a=>has(a,'prevWhat','status'), q:'עבר זמן ההמתנה המקובל מאז ההשלמה?',
+        help:['בודקים עם הלקוח אם הוא עדיין בתוך זמני ההמתנה המקובלים. זמני מענה אחרי השלמת מסמכים:'], list:['למזכירות: 7 ימים','ליועמ״ש: 30 ימים','לעוזר רשם: 14 ימים'],
+        opts:[
+          {v:'no', l:'לא, עדיין בתוך הזמן', end:true, endTitle:'בירור סטטוס: התשובה ללקוח', endLabel:'מה עונים ללקוח',
+            n:['הלקוח עדיין בתוך זמן ההמתנה המקובל: להמתין למענה.']},
+          {v:'yes', l:'כן, עבר', end:true, endTitle:'בירור סטטוס: התשובה ללקוח', endLabel:'מה עונים ללקוח',
+            n:['לא התקבל מענה בזמן: מבקשים מהלקוח לבדוק SMS ואימייל, אולי פספס את המענה. אם אין שם: לפנות למוקד.'],
+            a:['לבדוק SMS ואימייל, אולי התקבל מענה שהתפספס. אם אין: לפנות למוקד.']}
+        ]},
+      {id:'prevRelig', topic:'prev', when:a=>has(a,'prevWhat','relig'), q:'האם ההליך בבית הדין הרבני הושלם?',
+        opts:[
+          {v:'no', l:'לא הושלם', d:['מספר סגירת התיק בבית הדין (ממלאים אותו בטופס)']},
+          {v:'yes', l:'כן, הושלם', end:true, n:['ההליך בבית הדין הרבני הושלם: זה צו ירושה תקף, ואין מה להגיש לרשם הירושה.']}
+        ]},
+
+      /* ---------- פרטי היורשים ומסמכים (7–10) ---------- */
+      {id:'know', topic:'heirs', q:'האם כל היורשים יודעים שמגישים את הבקשה?', help:['חייבים להודיע לכל יורש.'],
+        opts:[
+          {v:'yes', l:'כן, כולם יודעים', d:['מספר ת.ז. וכתובת של כל יורש']},
+          {v:'no', l:'לא כולם', d:['מספר ת.ז. וכתובת של כל יורש'], a:['להודיע לכל היורשים על הגשת הבקשה, לפני ההגשה.']}
+        ]},
+      {id:'find', topic:'heirs', multi:true, q:'מוודאים שלא פספסנו יורשים. האם קיים אחד מהמקרים האלה?',
+        help:['הלקוח לא תמיד יודע מי נחשב יורש. לכל יורש צריך מספר ת.ז. וכתובת, ולהודיע לו לפני הבקשה.'],
+        list:a=>hasWill(a) ? ['יורש אחר יורש הוא יורש.','יורש במקום יורש אינו יורש, כל עוד היורש המקורי בחיים.','יורש של 1 או 100 ש״ח הוא יורש, אבל אין חובה לציין אותו. זו "הודעת הדרה": מכירים בו אבל לא מורישים לו.'] : null,
+        opts:[
+          {v:'long', l:'יורש (ילד, אח או הורה) שנפטר מזמן', s:'גם הוא יורש, וצריך עבורו תעודת פטירה'},
+          {v:'kids', when:a=>!hasWill(a), l:'ילדים של המנוח מנישואים קודמים', d:['מספר ת.ז. וכתובת של ילדי המנוח מנישואים קודמים'], a:['להודיע על הבקשה לילדי המנוח מנישואים קודמים.']},
+          {v:'sibs', when:a=>!hasWill(a), l:'למנוח אין ילדים, והוריו (או אחד מהם) נפטרו',
+            s:['יש בן/בת זוג ולפחות הורה אחד בחיים: האחים לא יורשים.','יש בן/בת זוג ואין הורים בחיים: האחים יורשים שליש.','אין בן/בת זוג: האחים יורשים רק את החלק של ההורה שלהם שנפטר.'],
+            d:['תעודת פטירה של הורה המנוח שנפטר','מספר ת.ז. וכתובת של אחי המנוח, אם הם יורשים']}
+        ]},
+      {id:'dead', topic:'heirs', when:a=>!has(a,'find','long'), q:'האם יש יורש שנפטר?', opts:[{v:'no', l:'לא'},{v:'yes', l:'כן'}]},
+      {id:'deadWhen', topic:'heirs', when:deadHeir, q:'היורש נפטר לפני המנוח או אחריו?',
+        help:['אם כמה יורשים נפטרו: עוברים על השאלות האלה לכל אחד מהם.','יורש שנפטר מעל גיל 70: לא צריך לצרף תעודת פטירה של ההורה שלו.'],
+        opts:[
+          {v:'before', l:'לפני המנוח'},
+          {v:'after', l:'אחרי המנוח', d:['שמות ומספרי ת.ז. של היורשים של היורש שנפטר',{t:'צו ירושה או צו קיום צוואה של היורש שנפטר', opt:true}]}
+        ]},
+      {id:'deadWhere', topic:'heirs', when:deadHeir, q:'היכן נפטר היורש?',
+        opts:[
+          {v:'il', l:'בישראל', d:['תעודת פטירה של היורש שנפטר']},
+          {v:'abIl', l:'בחו״ל, אזרח ישראלי', s:'אין תעודת פטירה ישראלית', d:['תמצית רישום שמראה שהיורש נפטר בחו״ל'], a:['להוציא תמצית רישום שמראה שהיורש נפטר בחו״ל.']},
+          {v:'abFo', l:'בחו״ל, אזרח זר', d:['תעודת פטירה של היורש מהמדינה הזרה, מאומתת באפוסטיל או באימות קונסולרי'], a:['להוציא תעודת פטירה במדינה הזרה ולאמת אותה (אפוסטיל או אימות קונסולרי).']}
+        ]},
+      {id:'deadLang', topic:'heirs', when:a=>deadHeir(a)&&a.deadWhere==='abFo', q:'תעודת הפטירה בעברית, באנגלית או בערבית?',
+        opts:[{v:'yes', l:'כן'},{v:'no', l:'לא, בשפה אחרת', d:['תרגום נוטריוני של תעודת הפטירה']}]},
+      {id:'deadRel', topic:'heirs', ref:'area', when:a=>deadHeir(a)&&a.deadWhere==='il', q:'מה הקרבה של היורש שנפטר למבקש?',
+        help:['תעודת פטירה של הורה, ילד או בן/בת זוג אמורה להופיע באזור האישי של המבקש, אם נפטרו בשנים האחרונות. לפעמים היא לא שם, ולכן עדיף שיבדוק לפני הפגישה.'],
+        opts:[
+          {v:'close', l:'הורה, ילד או בן/בת זוג של המבקש', a:['לבדוק באזור האישי אם תעודת הפטירה של היורש נמצאת שם. אם לא: לבקש אותה באזור האישי או במשרד הפנים, ולהמתין לה לפני ההגשה.']},
+          {v:'other', l:'אח או קרוב אחר', a:['לבקש את תעודת הפטירה מבני המשפחה של הנפטר: לפעמים יש להם מוכנה, או שיוציאו מיד באזור האישי שלהם.']}
+        ]},
+      {id:'ren', topic:'heirs', q:'האם יש יורש שמסתלק?', help:['הסתלקות פרטנית (לטובת אדם מסוים) אפשרית רק לטובת בן/בת זוג, ילדים או אחים של המנוח.','אפשר גם הסתלקות כללית, בלי לציין לטובת מי.','על התצהיר אפשר לחתום גם בבית משפט השלום: התורן שם מאמת את החתימה. כדאי לברר מראש מול מזכירות בית המשפט שאליו מתכוונים להגיע.'],
+        opts:[
+          {v:'no', l:'לא'},
+          {v:'yes', l:'כן', d:['תצהיר הסתלקות, חתום מול עורך דין או מול התורן בבית משפט השלום'], n:['הסתלקות תקפה לשנה.']}
+        ]},
+      {id:'renAbroad', topic:'heirs', when:a=>a.ren==='yes', q:'האם המסתלק נמצא בחו״ל?', opts:[{v:'no', l:'לא'},{v:'yes', l:'כן'}]},
+      {id:'renHow', topic:'heirs', when:a=>a.ren==='yes'&&a.renAbroad==='yes', q:'איך המסתלק יחתום בחו״ל?', help:['יעשה תצהיר וישלח אותו, באחת משלוש דרכים.'],
+        opts:[
+          {v:'consul', l:'מול קונסול ישראלי', s:'יש בערים גדולות בעולם; הכי זול', a:['המסתלק יחתום על ההסתלקות מול קונסול ישראלי וישלח אותה.']},
+          {v:'lawyer', l:'מול עורך דין ישראלי באזור מגוריו', a:['המסתלק יחתום על התצהיר מול עורך דין ישראלי באזור מגוריו וישלח אותו.']},
+          {v:'apost', l:'תצהיר הסתלקות באפוסטיל', a:['המסתלק יעשה תצהיר הסתלקות באפוסטיל וישלח אותו.'], d:['תרגום נוטריוני של ההסתלקות, אם אינה בעברית, בערבית או באנגלית']},
+          {v:'unk', l:'עוד לא הוחלט', a:['לבחור איך המסתלק יחתום בחו״ל: מול קונסול ישראלי (הכי זול), מול עורך דין ישראלי באזורו, או תצהיר באפוסטיל.']}
+        ]},
+
+      /* ---------- חפצים (11–12) ---------- */
+      {id:'tabu', topic:'assets', q:'האם יש נכס בטאבו שרוצים לכלול בבקשה?',
+        help:['מידע ללקוח, כדי שישקול בקשה משולבת:'],
+        list:['עלות האגרה זהה.','לא מתחילים תהליך בטאבו לפני שהליך צו הירושה מסתיים.','זה אותו תהליך גם אם פונים לטאבו בנפרד.','לפעמים עדיף לברר קודם עם יורשים אחרים או עם עורך דין (עניין משפטי, או החלטה אם מחלקים, מוכרים או משכירים).'],
+        opts:[
+          {v:'no', l:'לא'},
+          {v:'yes', l:'כן, לכלול את הנכס', d:['פרטי הנכס: גוש, חלקה, תת־חלקה']},
+          {v:'think', l:'מתלבטים', a:['להחליט לפני הפגישה אם לכלול את הנכס בבקשה (בקשה משולבת). אפשר להתייעץ עם יורשים אחרים או עם עורך דין.'], d:['פרטי הנכס (גוש, חלקה, תת־חלקה), אם יוחלט לכלול אותו']}
+        ]},
+      {id:'car', topic:'assets', when:a=>!hasWill(a), q:'יש רכב של המנוח, ויש בן/בת זוג בחיים?', help:['רלוונטי רק כשאין צוואה.'],
+        opts:[
+          {v:'no', l:'לא'},
+          {v:'yes', l:'כן', d:['פרטי הרכב: יצרן ודגם, שנת ייצור, מספר רישוי','רישיון הרכב (PDF)']}
+        ]},
+
+      /* ---------- שונות (13) ---------- */
+      {id:'misc', topic:'misc', multi:true, q:'האם עלה בשיחה אחד מהנושאים האלה?', help:['על עיקולים והוצאה לפועל לא שואלים ביוזמתנו. רק אם הלקוח אמר.'],
+        opts:[
+          {v:'debt', l:'הלקוח אמר שיש יורש עם עיקולים, הוצאה לפועל וכדומה', a:['לבדוק עם עורך דין לפני ההגשה (יורש עם עיקולים או הוצאה לפועל).']},
+          {v:'noid', l:'למנוח או ליורש אין תעודה מזהה כלשהי', s:'בדרך כלל מנוח שנפטר לפני 1948', d:['מכתב נלווה עם כל מסמך רלוונטי על מי שאין לו תעודה מזהה: תעודת פטירה, מסמכים מזהים, אישור ממשלתי כלשהו ועוד']},
+          {v:'estate', l:'מינוי מנהל עיזבון',
+            d:[{t:'תצהיר למינוי מנהל עיזבון, לפי הטופס באתר gov.il', href:'https://www.gov.il/he/service/estate_manager_nomination'}],
+            n:['מנהל עיזבון: מגישים כשקיים תיק למנוח (בהגשה ראשונה מחכים 24 שעות שייפתח). אגרה כ־570 ש״ח, כ־40 ימים, כמו תיק רגיל.']}
+        ]},
+      {id:'estate', topic:'misc', when:a=>has(a,'misc','estate'), q:'יש בצוואה הוראה לגבי מנהל עיזבון?',
+        opts:[
+          {v:'yes', l:'כן, יש הוראה בצוואה'},
+          {v:'no', l:'אין הוראה, או שאין צוואה', n:['אין בצוואה הוראה לגבי מנהל עיזבון: יידרשו מסמכים נוספים.']}
+        ]}
+    ]
+  },
+
+  traffic: {
+    name: 'תעבורה',
+    topics: [['time','מועדים'],['appeal','פנייה לנותן הקנס'],['area','אזור אישי'],['report','הדוח'],['misc','שונות']],
+    steps: [
+      {id:'late', topic:'time', q:'עברו יותר מ־90 יום מאז העבירה, או שמועד תשלום הקנס עבר?',
+        opts:[
+          {v:'no', l:'לא'},
+          {v:'yes', l:'כן', a:['להגיש בקשה להארכת מועד.'], d:['תצהיר מול עורך דין שמסביר את האיחור']}
+        ]},
+      {id:'asked', topic:'appeal', q:'האם הלקוח פנה לגורם שנתן את הקנס?',
+        help:['שווה לנסות להמתיק או לבטל, אבל רק בתוך 30 יום. אחרי כן ברוב המקרים דוחים בלי לבדוק.','החלטה ניתנת עד 45 יום. אחריה יש 30 יום להגיש ערר לבית הדין לתעבורה.'],
+        opts:[
+          {v:'canStill', l:'לא פנה, ועדיין לא עברו 30 יום', a:['לשקול לפנות קודם לגורם שנתן את הקנס, כדי להמתיק או לבטל. ערר אפשר להגיש 30 יום אחרי ההחלטה.']},
+          {v:'tooLate', l:'לא פנה, ועברו 30 יום'},
+          {v:'decided', l:'פנה וקיבל החלטה', d:['ההחלטה שהתקבלה בהשגה (מצרפים אותה לערר)'], n:['ערר מגישים עד 30 יום אחרי ההחלטה בהשגה.']},
+          {v:'waiting', l:'פנה ועוד לא קיבל תשובה', a:['להמתין להחלטה בפנייה (עד 45 יום). אחריה יש 30 יום להגיש ערר.'],
+            n:['פנייה פתוחה במשטרה דרך מרכז נהגים ארצי: לא יוכל להגיש ערר. תופיע השגיאה "קיימת פנייה במשטרה לגבי הדוח שעדיין לא נסגרה".']}
+        ]},
+      {id:'area', topic:'area', q:'האם ללקוח יש גישה לאזור האישי?', opts:[{v:'yes', l:'כן'},{v:'no', l:'אין, או שכח סיסמה'}]},
+      {id:'areaIds', topic:'area', multi:true, when:a=>a.area==='no', q:'אילו פרטים מזהים יש ללקוח?',
+        help:['לפתיחת אזור אישי צריך 2 מתוך 4. לסמן את מה שיש לו; אם יש פחות משניים, תתווסף הדרך החלופית דרך משרד הפנים.'],
+        opts: AREA_IDS.map(([v,l,s])=>({v, l, s, d:[l+': '+s]}))},
+      {id:'police', topic:'report', q:'האם הדוח ניתן על ידי המשטרה?',
+        opts:[
+          {v:'yes', l:'כן, דוח משטרה'},
+          {v:'no', l:'לא, גורם אחר', d:['הדוח עצמו (מצרפים אותו במעמד הבקשה)']}
+        ]},
+      {id:'tmisc', topic:'misc', multi:true, q:'האם אחד מאלה נכון?',
+        opts:[
+          {v:'open', l:'יש ערר פתוח בבית הדין לתעבורה', n:['ערר פתוח: נותנים שירות גם לבקשות ביניים, לא רק בפתיחה.']},
+          {v:'corp', l:'הדוח על שם תאגיד', a:['כדי לערער: להמיר את הקנס לאדם פרטי, ואז להגיש ערעור.'],
+            n:['קנס לתאגיד: כפול 4, בלי נקודות. אחרי המרה לאדם פרטי: הקנס בסכום המקורי, אבל עם נקודות (תלוי בעבירה).']}
+        ]}
+    ]
+  }
+};
+
+/* =====================================================================
+   Engine
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; };
+
+let flowId = null, flow = null, answers = {}, cur = 0, ended = false, endIdx = -1, knownKeys = new Set(), hlKeys = new Set();
+
+const relevant = s => !s.when || s.when(answers);
+const visOpts = s => s.opts.filter(o => !o.when || o.when(answers));   // an option can have its own condition
+function nextIdx(i){ for(let j=i+1;j<flow.steps.length;j++) if(relevant(flow.steps[j])) return j; return -1; }
+function prevIdx(i){ for(let j=i-1;j>=0;j--) if(relevant(flow.steps[j])) return j; return -1; }
+function firstIdx(){ return nextIdx(-1); }
+
+function chosen(step){
+  const a = answers[step.id];
+  if(a === undefined) return [];
+  return visOpts(step).filter(o => step.multi ? a.includes(o.v) : a === o.v);
+}
+
+// Walk the answered, still-relevant steps in order and gather the outputs.
+function collect(){
+  const out = {d:[], a:[], o:[], n:[]}, seen = new Set();
+  const add = (kind, item) => {
+    const it = typeof item === 'string' ? {t:item} : item;
+    const key = kind + '|' + it.t;
+    if(seen.has(key)) return;
+    seen.add(key); out[kind].push({...it, key});
+  };
+  for(const s of flow.steps){
+    if(!relevant(s) || answers[s.id] === undefined) continue;
+    for(const o of chosen(s)) for(const k of ['d','a','o','n']) (o[k]||[]).forEach(x => add(k, x));
+    // Fewer than two identifying details: the Ministry of Interior route replaces the usual sign-up.
+    if(s.id === 'areaIds' && answers.areaIds.length < 2) AREA_FALLBACK.forEach(x => add('a', x));
+  }
+  for(const k of ['d','a','o','n']) out[k] = out[k].filter(x => !x.opt).concat(out[k].filter(x => x.opt));
+  return out;
+}
+
+function start(id){
+  flowId = id; flow = FLOWS[id]; answers = {}; ended = false; knownKeys = new Set(); hlKeys = new Set();
+  cur = firstIdx();
+  $('startView').hidden = true; $('restartBtn').hidden = false;
+  $('modeTag').hidden = false; $('modeTag').textContent = flow.name;
+  render();
+}
+function restart(){
+  flowId = null; flow = null; answers = {}; ended = false;
+  $('startView').hidden = false; $('restartBtn').hidden = true; $('modeTag').hidden = true;
+  $('topics').hidden = true; $('workView').hidden = true; $('finalView').hidden = true;
+  window.scrollTo(0,0);
+}
+
+// Answers are kept when an earlier one changes: topics can be visited in any order,
+// and whether a step still counts is re-checked (relevant / visOpts) every time it is read.
+function setAnswer(i, value){ answers[flow.steps[i].id] = value; }
+function advance(){
+  const step = flow.steps[cur];
+  if(chosen(step).some(o => o.end)){ ended = true; endIdx = cur; cur = -1; render(); return; }
+  cur = nextIdx(cur); ended = false; render();
+}
+function back(){
+  if(cur === -1){
+    // from the summary: back to the last answered question
+    let last = -1;
+    flow.steps.forEach((s,i)=>{ if(relevant(s) && answers[s.id] !== undefined) last = i; });
+    cur = last >= 0 ? last : firstIdx(); ended = false;
+  } else {
+    const p = prevIdx(cur); if(p < 0) return; cur = p;
+  }
+  render();
+}
+
+function render(){
+  renderTopics();
+  if(cur === -1){ $('workView').hidden = true; $('finalView').hidden = false; renderFinal(); }
+  else { $('workView').hidden = false; $('finalView').hidden = true; renderCard(); renderTally(); }
+}
+
+// Every topic is a jump target: clicking one skips straight to its first relevant question.
+function renderTopics(){
+  const ol = $('topics'); ol.hidden = false; ol.innerHTML = '';
+  const curTopic = cur === -1 ? null : flow.steps[cur].topic;
+  flow.topics.forEach(([id, name], n) => {
+    const li = el('li');
+    const first = flow.steps.findIndex(s => s.topic === id && relevant(s));
+    const answered = flow.steps.some(s => s.topic === id && relevant(s) && answers[s.id] !== undefined);
+    const b = el('button'); b.type = 'button';
+    b.appendChild(el('span', 'n', String(n+1)));
+    b.appendChild(el('span', null, name));
+    if(id === curTopic){ li.className = 'cur'; b.setAttribute('aria-current', 'step'); }
+    else if(answered) li.className = 'done';
+    if(first >= 0) b.onclick = () => { cur = first; ended = false; render(); };
+    else { b.disabled = true; b.title = 'אין בנושא הזה שאלות רלוונטיות'; }
+    li.appendChild(b); ol.appendChild(li);
+  });
+  const li = el('li'), b = el('button'); b.type = 'button';
+  b.appendChild(el('span', null, 'סיכום'));
+  if(cur === -1){ li.className = 'cur'; b.setAttribute('aria-current', 'step'); }
+  b.onclick = () => { cur = -1; ended = false; render(); };
+  li.appendChild(b); ol.appendChild(li);
+}
+
+function refBlock(kind){
+  const d = el('details', 'ref'), body = el('div', 'body');
+  if(kind === 'centers'){
+    d.appendChild(el('summary', null, 'מתחמי השירות: כתובת, חניה והערות'));
+    CENTERS.forEach(([name, where, park, note]) => {
+      body.appendChild(el('h4', null, name));
+      const dl = el('dl');
+      [['מיקום', where], ['חניה', park], ['הערות', note]].filter(r => r[1]).forEach(([k, v]) => { dl.appendChild(el('dt', null, k)); dl.appendChild(el('dd', null, v)); });
+      body.appendChild(dl);
+    });
+  } else {
+    d.appendChild(el('summary', null, 'איך פותחים אזור אישי'));
+    body.appendChild(el('div', null, 'צריך 2 מתוך 4 הפרטים האלה:'));
+    const ul = el('ul'); AREA_IDS.forEach(([,l,s]) => ul.appendChild(el('li', null, l + ': ' + s))); body.appendChild(ul);
+    body.appendChild(el('div', null, 'אם אין פרטים מזהים:'));
+    const ul2 = el('ul'); AREA_FALLBACK.forEach(t => ul2.appendChild(el('li', null, t))); body.appendChild(ul2);
+  }
+  d.appendChild(body); return d;
+}
+
+function renderCard(){
+  const step = flow.steps[cur], card = $('card');
+  card.innerHTML = '';
+  const eb = el('div', 'eyebrow');
+  eb.appendChild(el('span', null, flow.topics.find(t => t[0] === step.topic)[1]));
+  eb.appendChild(el('span', 'who' + (step.who === 'self' ? ' self' : ''), step.who === 'self' ? 'בדיקה שלנו' : 'שואלים את הלקוח'));
+  card.appendChild(eb);
+  card.appendChild(el('h2', null, step.q));
+
+  const list = typeof step.list === 'function' ? step.list(answers) : step.list;
+  if(step.help || list){
+    const h = el('div', 'help');
+    (step.help || []).forEach(t => h.appendChild(el('p', null, t)));
+    if(list){ const ul = el('ul'); list.forEach(t => ul.appendChild(el('li', null, t))); h.appendChild(ul); }
+    card.appendChild(h);
+  }
+
+  const opts = el('div', 'opts');
+  const a = answers[step.id];
+  visOpts(step).forEach((o, i) => {
+    const b = el('button', 'opt'); b.type = 'button';
+    const on = step.multi ? (a || []).includes(o.v) : a === o.v;
+    if(on) b.classList.add('sel');
+    if(step.multi){ b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    b.appendChild(el('span', 'k', step.multi ? (on ? '✓' : String(i+1)) : String(i+1)));
+    const txt = el('span'); txt.appendChild(document.createTextNode(o.l));
+    [].concat(o.s || []).forEach(t => txt.appendChild(el('small', null, t)));
+    b.appendChild(txt);
+    b.onclick = () => pick(i);
+    opts.appendChild(b);
+  });
+  card.appendChild(opts);
+  if(step.ref) card.appendChild(refBlock(step.ref));
+
+  const nav = el('div', 'nav');
+  if(step.multi){
+    const none = !chosen(step).length;
+    const go = el('button', 'btn primary', none ? 'אף אחד מאלה, המשך' : 'המשך'); go.type = 'button'; go.id = 'goBtn';
+    go.onclick = () => { if(answers[step.id] === undefined) setAnswer(cur, []); advance(); };
+    nav.appendChild(go);
+  } else if(a !== undefined){
+    const go = el('button', 'btn primary', 'המשך'); go.type = 'button'; go.id = 'goBtn'; go.onclick = advance; nav.appendChild(go);
+  }
+  if(prevIdx(cur) >= 0){ const bk = el('button', 'btn', 'חזרה'); bk.type = 'button'; bk.onclick = back; nav.appendChild(bk); }
+  nav.appendChild(el('span', 'hint', step.multi ? 'מקשי 1–9 מסמנים, Enter ממשיך' : 'מקשי 1–9 בוחרים תשובה'));
+  card.appendChild(nav);
+}
+
+function pick(i){
+  const step = flow.steps[cur], o = visOpts(step)[i];
+  if(!o) return;
+  if(step.multi){
+    const now = new Set(answers[step.id] || []);
+    now.has(o.v) ? now.delete(o.v) : now.add(o.v);
+    setAnswer(cur, step.opts.map(x => x.v).filter(v => now.has(v)));
+    renderCard(); renderTally();
+  } else {
+    setAnswer(cur, o.v);
+    advance();
+  }
+}
+
+function listBox(cls, title, items, opts){
+  opts = opts || {};
+  const box = el('section', 'box ' + cls), h = el('h3');
+  h.appendChild(el('span', null, title));
+  h.appendChild(el('span', 'c', String(items.length)));
+  box.appendChild(h);
+  if(!items.length){ box.appendChild(el('div', 'empty', opts.empty || 'עדיין אין')); return box; }
+  const ul = el('ul');
+  items.forEach(it => {
+    const li = el('li');
+    if(it.own) li.appendChild(el('span', 'own', it.own));
+    if(it.opt) li.appendChild(el('span', 'own optional', 'אופציונלי'));
+    if(it.href){ const a = el('a', null, it.t); a.href = it.href; a.target = '_blank'; a.rel = 'noopener'; li.appendChild(a); }
+    else li.appendChild(document.createTextNode(it.t));
+    if(opts.flash && hlKeys.has(it.key)) li.classList.add('new');
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  return box;
+}
+
+function actionItems(out){
+  // The client's actions carry no label; ours are labelled and listed last.
+  return out.a.concat(out.o.map(x => ({...x, own:'נציג שירות'})));
+}
+
+function renderTally(){
+  const out = collect(), t = $('tally');
+  // The latest additions stay highlighted until a later answer adds something newer.
+  const keys = [...out.d, ...out.a, ...out.o, ...out.n].map(x => x.key);
+  const fresh = keys.filter(k => !knownKeys.has(k));
+  if(fresh.length) hlKeys = new Set(fresh);
+  knownKeys = new Set(keys);
+  t.innerHTML = '';
+  t.appendChild(listBox('doc', 'מסמכים נדרשים', out.d, {flash:true}));
+  t.appendChild(listBox('act', 'פעולות נדרשות', actionItems(out), {flash:true}));
+  if(out.n.length) t.appendChild(listBox('', 'דגשים', out.n, {flash:true}));
+}
+
+function summaryText(out, full){
+  const L = ['סיכום שיחה מקדימה: ' + flow.name, ''];
+  const sec = (title, arr) => { if(arr.length){ L.push(title); arr.forEach(x => L.push('• ' + (x.opt ? '(אופציונלי) ' : '') + x.t + (x.href ? ' ' + x.href : ''))); L.push(''); } };
+  sec('מסמכים להביא:', out.d);
+  sec('מה לעשות לפני הפגישה:', out.a);
+  if(full){ sec('לטיפול נציג השירות:', out.o); sec('דגשים:', out.n); }
+  return L.join('\n').trim();
+}
+
+function copy(text, btn){
+  const done = ok => { const old = btn.textContent; btn.textContent = ok ? 'הועתק' : 'ההעתקה נכשלה'; setTimeout(() => { btn.textContent = old; }, 1600); };
+  const legacy = () => {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try{ ok = document.execCommand('copy'); }catch(e){}
+    ta.remove(); done(ok);
+  };
+  try{ navigator.clipboard.writeText(text).then(() => done(true), legacy); }catch(e){ legacy(); }
+}
+
+function renderFinal(){
+  const out = collect(), v = $('finalView');
+  v.innerHTML = '';
+  const head = el('div', 'head');
+  const endOpt = ended ? chosen(flow.steps[endIdx]).find(o => o.end) : null;
+  head.appendChild(el('h2', null, ended ? (endOpt.endTitle || 'השיחה נעצרה כאן') : 'סיכום השיחה: ' + flow.name));
+  const nav = el('div', 'nav');
+  const c1 = el('button', 'btn primary', 'העתק ללקוח'); c1.type = 'button'; c1.onclick = () => copy(summaryText(out, false), c1);
+  const c2 = el('button', 'btn', 'העתק הכול'); c2.type = 'button'; c2.onclick = () => copy(summaryText(out, true), c2);
+  const bk = el('button', 'btn', 'חזרה לשאלות'); bk.type = 'button'; bk.onclick = back;
+  nav.appendChild(c1); nav.appendChild(c2); nav.appendChild(bk);
+  if(ended && nextIdx(endIdx) >= 0){
+    const on = el('button', 'btn', 'המשך לשאר השאלות'); on.type = 'button';
+    on.onclick = () => { cur = nextIdx(endIdx); ended = false; render(); };
+    nav.appendChild(on);
+  }
+  nav.appendChild(el('span', 'hint', '"העתק ללקוח": מסמכים ופעולות של הלקוח בלבד'));
+  head.appendChild(nav);
+  v.appendChild(head);
+
+  if(ended){
+    const reason = (endOpt.n || []).map(t => ({t, key:t}));
+    v.appendChild(listBox(endOpt.endLabel ? 'answer' : 'stop', endOpt.endLabel || 'סיבת העצירה', reason));
+  }
+  const grid = el('div', 'grid');
+  grid.appendChild(listBox('doc', 'מסמכים נדרשים', out.d, {empty:'לא נדרשים מסמכים'}));
+  grid.appendChild(listBox('act', 'פעולות נדרשות', actionItems(out), {empty:'לא נדרשות פעולות'}));
+  v.appendChild(grid);
+  const notes = ended ? out.n.filter(x => !(endOpt.n || []).includes(x.t)) : out.n;
+  if(notes.length) v.appendChild(listBox('', 'דגשים', notes));
+  window.scrollTo(0,0);
+}
+
+document.querySelectorAll('[data-flow]').forEach(b => { b.onclick = () => start(b.dataset.flow); });
+$('restartBtn').onclick = restart;
+document.addEventListener('keydown', e => {
+  if(!flow || cur === -1 || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if(/^[1-9]$/.test(e.key)){ e.preventDefault(); pick(+e.key - 1); }
+  else if(e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY'){ const g = $('goBtn'); if(g){ e.preventDefault(); g.click(); } }
+});
+</script>
+</body>
+</html>
